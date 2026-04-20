@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodPulse Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #eef2ff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      --accent-coral: #ff6b6b;
+      --accent-teal: #14b8a6;
+      --accent-purple: #8b5cf6;
+      --accent-amber: #f59e0b;
+      --accent-blue: #3b82f6;
+      --accent-pink: #ec4899;
+    }
+
+    body.dark {
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.3s ease, color 0.3s ease;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      filter: blur(60px);
+      z-index: -1;
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    body::before {
+      background: #22d3ee;
+      top: -120px;
+      left: -100px;
+    }
+
+    body::after {
+      background: #a78bfa;
+      right: -80px;
+      bottom: -120px;
+    }
+
+    .container {
+      width: min(1400px, 96%);
+      margin: 0 auto;
+      padding: 16px 0 28px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      background: color-mix(in srgb, var(--surface) 88%, transparent);
+      backdrop-filter: blur(7px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: clamp(20px, 3vw, 28px);
+      letter-spacing: 0.2px;
+    }
+
+    .title p {
+      margin: 3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    select, .toggle-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 13px;
+      outline: none;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    select:hover, .toggle-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px rgba(2, 6, 23, 0.12);
+    }
+
+    .toggle-btn {
+      min-width: 105px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .kpi {
+      border-radius: 14px;
+      padding: 12px;
+      color: #fff;
+      box-shadow: var(--shadow);
+      min-height: 104px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.2s ease, filter 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.03);
+    }
+
+    .kpi .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      opacity: 0.95;
+    }
+
+    .kpi .value {
+      margin-top: 8px;
+      font-size: clamp(20px, 2.2vw, 25px);
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .kpi .trend {
+      margin-top: 6px;
+      font-size: 11px;
+      opacity: 0.88;
+    }
+
+    .kpi::after {
+      content: "";
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      right: -40px;
+      top: -45px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .grad-1 { background: linear-gradient(135deg, #2563eb, #06b6d4); }
+    .grad-2 { background: linear-gradient(135deg, #7c3aed, #ec4899); }
+    .grad-3 { background: linear-gradient(135deg, #f97316, #f43f5e); }
+    .grad-4 { background: linear-gradient(135deg, #14b8a6, #22c55e); }
+    .grad-5 { background: linear-gradient(135deg, #ef4444, #f59e0b); }
+    .grad-6 { background: linear-gradient(135deg, #0ea5e9, #6366f1); }
+    .grad-7 { background: linear-gradient(135deg, #8b5cf6, #06b6d4); }
+    .grad-8 { background: linear-gradient(135deg, #22c55e, #84cc16); }
+
+    .grid-3, .grid-2 {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    .panel {
+      background: color-mix(in srgb, var(--surface) 90%, transparent);
+      backdrop-filter: blur(5px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+      transition: transform 0.2s ease;
+    }
+
+    .panel:hover {
+      transform: translateY(-2px);
+    }
+
+    .panel h3 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 650;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel h3 .chip {
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    .insights {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 14px;
+    }
+
+    .insights h2 {
+      margin: 0 0 10px;
+      font-size: 16px;
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .insight {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--text);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .insight:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    }
+
+    @media (max-width: 1100px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: 1fr 1fr; }
+      .insight-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      .kpi-grid, .grid-3, .grid-2, .insight-grid { grid-template-columns: 1fr; }
+      .canvas-wrap { height: 260px; }
+      .topbar { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="title">
+        <h1>FoodPulse Dashboard</h1>
+        <p>Food Ordering Behavior Analytics</p>
+      </div>
+      <div class="controls">
+        <select id="cityFilter" aria-label="City Filter">
+          <option value="All">All Cities</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Pune">Pune</option>
+          <option value="Delhi">Delhi</option>
+          <option value="Bangalore">Bangalore</option>
+          <option value="Chandigarh">Chandigarh</option>
+          <option value="Hyderabad">Hyderabad</option>
+        </select>
+        <button id="varianceToggle" class="toggle-btn" type="button">🔍 Highlight Differences</button>
+        <button id="themeToggle" class="toggle-btn" type="button">Toggle Theme</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" id="kpiGrid">
+      <article class="kpi grad-1"><div class="head"><span>🧾 Total Orders</span></div><div class="value" id="kpiOrders"></div><div class="trend" id="trendOrders"></div></article>
+      <article class="kpi grad-2"><div class="head"><span>👥 Unique Users</span></div><div class="value" id="kpiUsers"></div><div class="trend" id="trendUsers"></div></article>
+      <article class="kpi grad-3"><div class="head"><span>💸 Avg Order Value</span></div><div class="value" id="kpiAvgValue"></div><div class="trend" id="trendAvgValue"></div></article>
+      <article class="kpi grad-4"><div class="head"><span>⭐ Avg Rating</span></div><div class="value" id="kpiRating"></div><div class="trend" id="trendRating"></div></article>
+      <article class="kpi grad-5"><div class="head"><span>🔁 Repeat Rate</span></div><div class="value" id="kpiRepeat"></div><div class="trend" id="trendRepeat"></div></article>
+      <article class="kpi grad-6"><div class="head"><span>🚚 Delivery Fee</span></div><div class="value" id="kpiFee"></div><div class="trend" id="trendFee"></div></article>
+      <article class="kpi grad-7"><div class="head"><span>🏷️ Discount Rate</span></div><div class="value" id="kpiDiscount"></div><div class="trend" id="trendDiscount"></div></article>
+      <article class="kpi grad-8"><div class="head"><span>⏱️ Avg Order Time</span></div><div class="value" id="kpiOrderTime"></div><div class="trend" id="trendOrderTime"></div></article>
+    </section>
+
+    <section class="grid-3">
+      <article class="panel"><h3>Orders by City <span class="chip">volume</span></h3><div class="canvas-wrap"><canvas id="cityChart"></canvas></div></article>
+      <article class="panel"><h3>Cuisine Popularity <span class="chip">share</span></h3><div class="canvas-wrap"><canvas id="cuisineChart"></canvas></div></article>
+      <article class="panel"><h3>Orders by Time of Day <span class="chip">distribution</span></h3><div class="canvas-wrap"><canvas id="timeChart"></canvas></div></article>
+    </section>
+
+    <section class="grid-2">
+      <article class="panel"><h3>Mood vs Avg Order Value <span class="chip">zoomable</span></h3><div class="canvas-wrap"><canvas id="moodValueChart"></canvas></div></article>
+      <article class="panel"><h3>Social Context (Company) <span class="chip">dual-axis</span></h3><div class="canvas-wrap"><canvas id="companyChart"></canvas></div></article>
+    </section>
+
+    <section class="grid-3">
+      <article class="panel"><h3>Restaurant Type Ratings <span class="chip">precision</span></h3><div class="canvas-wrap"><canvas id="restaurantChart"></canvas></div></article>
+      <article class="panel"><h3>Weekday vs Weekend</h3><div class="canvas-wrap"><canvas id="weekdayChart"></canvas></div></article>
+      <article class="panel"><h3>Hunger Level Distribution</h3><div class="canvas-wrap"><canvas id="hungerChart"></canvas></div></article>
+    </section>
+
+    <section class="grid-2">
+      <article class="panel"><h3>Age Group vs Avg Spend <span class="chip">zoomable</span></h3><div class="canvas-wrap"><canvas id="ageChart"></canvas></div></article>
+      <article class="panel"><h3>Rating Distribution</h3><div class="canvas-wrap"><canvas id="ratingChart"></canvas></div></article>
+    </section>
+
+    <section class="insights">
+      <h2>Auto Insights</h2>
+      <div class="insight-grid">
+        <div class="insight">Desserts is the most ordered cuisine with 8,452 orders.</div>
+        <div class="insight">50% of orders are from repeat customers - high loyalty behavior.</div>
+        <div class="insight">Celebrating mood drives the highest avg spend at ₹552.</div>
+        <div class="insight">Rainy weather has minimal impact on order value (₹546 vs ₹550).</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const baseKpis = {
+      orders: 50000,
+      users: 4000,
+      avgValue: 548,
+      rating: 3.0,
+      repeat: 50.0,
+      fee: 50,
+      discount: 50,
+      orderTime: 7.5
+    };
+
+    const cityKpis = {
+      Mumbai: { orders: 8443, avgValue: 549, rating: 3.01, repeat: 50.2, topCuisine: "Desserts" },
+      Pune: { orders: 8354, avgValue: 547, rating: 2.98, repeat: 49.8, topCuisine: "Fast Food" },
+      Delhi: { orders: 8309, avgValue: 548, rating: 3.00, repeat: 50.1, topCuisine: "Chinese" },
+      Bangalore: { orders: 8353, avgValue: 550, rating: 3.02, repeat: 49.9, topCuisine: "South Indian" },
+      Chandigarh: { orders: 8279, avgValue: 546, rating: 2.97, repeat: 50.3, topCuisine: "Biryani" },
+      Hyderabad: { orders: 8262, avgValue: 549, rating: 3.01, repeat: 49.7, topCuisine: "North Indian" }
+    };
+
+    const colors = {
+      coral: "#ff6b6b",
+      teal: "#14b8a6",
+      purple: "#8b5cf6",
+      amber: "#f59e0b",
+      blue: "#3b82f6",
+      pink: "#ec4899",
+      slate: "#64748b"
+    };
+
+    const fmtInt = (n) => n.toLocaleString("en-IN");
+    const fmtCurrency = (n) => "₹" + n.toLocaleString("en-IN");
+
+    function getCssVar(name) {
+      return getComputedStyle(document.body).getPropertyValue(name).trim();
+    }
+
+    const tooltipCurrency = (ctx) => {
+      const val = ctx.raw;
+      return `${ctx.dataset.label}: ₹${Number(val).toLocaleString("en-IN")}`;
+    };
+
+    let emphasizeVariation = false;
+    let charts = [];
+
+    function commonOptions() {
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: { color: getCssVar("--text"), boxWidth: 12, usePointStyle: true, font: { size: 11 } }
+          },
+          tooltip: {
+            backgroundColor: getCssVar("--surface-2"),
+            titleColor: getCssVar("--text"),
+            bodyColor: getCssVar("--text"),
+            borderColor: getCssVar("--border"),
+            borderWidth: 1
+          }
+        },
+        scales: {
+          x: { ticks: { color: getCssVar("--muted"), font: { size: 11 } }, grid: { color: getCssVar("--border") } },
+          y: { ticks: { color: getCssVar("--muted"), font: { size: 11 } }, grid: { color: getCssVar("--border") } }
+        }
+      };
+    }
+
+    function buildCharts() {
+      charts.forEach((c) => c.destroy());
+      charts = [];
+
+      const cityLabels = ["Mumbai", "Pune", "Bangalore", "Delhi", "Chandigarh", "Hyderabad"];
+      const cityData = [8443, 8354, 8353, 8309, 8279, 8262];
+
+      charts.push(new Chart(document.getElementById("cityChart"), {
+        type: "bar",
+        data: {
+          labels: cityLabels,
+          datasets: [{ label: "Orders", data: cityData, backgroundColor: [colors.blue, colors.teal, colors.purple, colors.coral, colors.amber, colors.pink], borderRadius: 10 }]
+        },
+        options: { ...commonOptions(), indexAxis: "y", plugins: { ...commonOptions().plugins, legend: { display: false } } }
+      }));
+
+      charts.push(new Chart(document.getElementById("cuisineChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Desserts", "Fast Food", "Chinese", "South Indian", "Biryani", "North Indian"],
+          datasets: [{ data: [8452, 8368, 8351, 8301, 8300, 8228], backgroundColor: [colors.pink, colors.coral, colors.blue, colors.teal, colors.amber, colors.purple], borderWidth: 2, borderColor: getCssVar("--surface") }]
+        },
+        options: { ...commonOptions(), cutout: "58%", scales: {} }
+      }));
+
+      charts.push(new Chart(document.getElementById("timeChart"), {
+        type: "polarArea",
+        data: {
+          labels: ["Morning", "Afternoon", "Evening", "Night"],
+          datasets: [{ label: "Orders", data: [11500, 12500, 13000, 13000], backgroundColor: ["#60a5fa88", "#f59e0b88", "#14b8a688", "#a78bfa88"], borderColor: [colors.blue, colors.amber, colors.teal, colors.purple], borderWidth: 1.5 }]
+        },
+        options: { ...commonOptions(), scales: { r: { grid: { color: getCssVar("--border") }, angleLines: { color: getCssVar("--border") }, pointLabels: { color: getCssVar("--muted"), font: { size: 11 } }, ticks: { color: getCssVar("--muted"), backdropColor: "transparent" } } } }
+      }));
+
+      charts.push(new Chart(document.getElementById("moodValueChart"), {
+        type: "bar",
+        data: {
+          labels: ["🎉 Celebrating", "😄 Happy", "😰 Stressed", "😴 Lazy"],
+          datasets: [{ label: "Avg Order Value", data: [552, 550, 547, 544], backgroundColor: [colors.purple, colors.teal, colors.coral, colors.slate], borderRadius: 10 }]
+        },
+        options: {
+          ...commonOptions(),
+          plugins: { ...commonOptions().plugins, tooltip: { ...commonOptions().plugins.tooltip, callbacks: { label: tooltipCurrency } } },
+          scales: {
+            x: { ticks: { color: getCssVar("--muted"), font: { size: 11 } }, grid: { color: getCssVar("--border") } },
+            y: {
+              ticks: { color: getCssVar("--muted"), font: { size: 11 }, callback: (v) => "₹" + v },
+              grid: { color: getCssVar("--border") },
+              min: emphasizeVariation ? 542 : 0,
+              max: emphasizeVariation ? 554 : undefined
+            }
+          }
+        }
+      }));
+
+      charts.push(new Chart(document.getElementById("companyChart"), {
+        type: "bar",
+        data: {
+          labels: ["Friends", "Alone", "Family", "Partner"],
+          datasets: [
+            { label: "Order Count", data: [12800, 12600, 12400, 12200], backgroundColor: colors.blue, borderRadius: 8, yAxisID: "y" },
+            { label: "Avg Order Value (₹)", data: [548, 545, 550, 552], backgroundColor: colors.amber, borderRadius: 8, yAxisID: "y1" }
+          ]
+        },
+        options: {
+          ...commonOptions(),
+          scales: {
+            x: { ticks: { color: getCssVar("--muted") }, grid: { color: getCssVar("--border") } },
+            y: { position: "left", ticks: { color: getCssVar("--muted") }, grid: { color: getCssVar("--border") } },
+            y1: {
+              position: "right",
+              ticks: { color: getCssVar("--muted"), callback: (v) => "₹" + v },
+              grid: { drawOnChartArea: false },
+              min: emphasizeVariation ? 542 : 0,
+              max: emphasizeVariation ? 554 : undefined
+            }
+          }
+        }
+      }));
+
+      charts.push(new Chart(document.getElementById("restaurantChart"), {
+        type: "bar",
+        data: {
+          labels: ["Premium", "Budget", "Mid-range"],
+          datasets: [{ label: "Avg Rating", data: [3.01, 2.99, 2.98], backgroundColor: [colors.purple, colors.teal, colors.coral], borderRadius: 10 }]
+        },
+        options: {
+          ...commonOptions(),
+          indexAxis: "y",
+          plugins: { ...commonOptions().plugins, legend: { display: false } },
+          scales: {
+            x: {
+              min: emphasizeVariation ? 2.96 : 2.8,
+              max: emphasizeVariation ? 3.03 : 3.1,
+              ticks: { color: getCssVar("--muted") },
+              grid: { color: getCssVar("--border") }
+            },
+            y: { ticks: { color: getCssVar("--muted") }, grid: { color: getCssVar("--border") } }
+          }
+        }
+      }));
+
+      charts.push(new Chart(document.getElementById("weekdayChart"), {
+        type: "doughnut",
+        data: {
+          labels: ["Weekday (~30000)", "Weekend (~20000)"],
+          datasets: [{ data: [30000, 20000], backgroundColor: [colors.blue, colors.amber], borderWidth: 2, borderColor: getCssVar("--surface") }]
+        },
+        options: { ...commonOptions(), cutout: "62%", scales: {} }
+      }));
+
+      charts.push(new Chart(document.getElementById("hungerChart"), {
+        type: "bar",
+        data: {
+          labels: ["High", "Medium", "Low"],
+          datasets: [{ label: "Order Count", data: [17000, 17000, 16000], backgroundColor: [colors.coral, colors.teal, colors.blue], borderRadius: 10 }]
+        },
+        options: commonOptions()
+      }));
+
+      charts.push(new Chart(document.getElementById("ageChart"), {
+        type: "line",
+        data: {
+          labels: ["18-22", "23-27", "28-32", "33-37", "38-44"],
+          datasets: [{ label: "Avg Order Value", data: [546, 548, 549, 550, 548], borderColor: colors.purple, backgroundColor: "#8b5cf633", fill: true, pointRadius: 4, pointHoverRadius: 6, tension: 0.35 }]
+        },
+        options: {
+          ...commonOptions(),
+          plugins: { ...commonOptions().plugins, tooltip: { ...commonOptions().plugins.tooltip, callbacks: { label: tooltipCurrency } } },
+          scales: {
+            x: { ticks: { color: getCssVar("--muted"), font: { size: 11 } }, grid: { color: getCssVar("--border") } },
+            y: {
+              ticks: { color: getCssVar("--muted"), font: { size: 11 }, callback: (v) => "₹" + v },
+              grid: { color: getCssVar("--border") },
+              min: emphasizeVariation ? 544 : 0,
+              max: emphasizeVariation ? 551 : undefined
+            }
+          }
+        }
+      }));
+
+      charts.push(new Chart(document.getElementById("ratingChart"), {
+        type: "bar",
+        data: {
+          labels: ["⭐ 1", "⭐ 2", "⭐ 3", "⭐ 4", "⭐ 5"],
+          datasets: [{ label: "Order Count", data: [10000, 10000, 10000, 10000, 10000], backgroundColor: [colors.coral, colors.amber, colors.teal, colors.blue, colors.purple], borderRadius: 10 }]
+        },
+        options: commonOptions()
+      }));
+    }
+
+    function setKpis(selectedCity) {
+      const isAll = selectedCity === "All";
+      const city = cityKpis[selectedCity];
+
+      const kpi = {
+        orders: isAll ? baseKpis.orders : city.orders,
+        users: isAll ? baseKpis.users : Math.round((city.orders / baseKpis.orders) * baseKpis.users),
+        avgValue: isAll ? baseKpis.avgValue : city.avgValue,
+        rating: isAll ? baseKpis.rating : city.rating,
+        repeat: isAll ? baseKpis.repeat : city.repeat,
+        fee: baseKpis.fee,
+        discount: baseKpis.discount,
+        orderTime: baseKpis.orderTime
+      };
+
+      document.getElementById("kpiOrders").textContent = fmtInt(kpi.orders);
+      document.getElementById("kpiUsers").textContent = fmtInt(kpi.users);
+      document.getElementById("kpiAvgValue").textContent = fmtCurrency(kpi.avgValue);
+      document.getElementById("kpiRating").textContent = `${kpi.rating.toFixed(2)} / 5`;
+      document.getElementById("kpiRepeat").textContent = `${kpi.repeat.toFixed(1)}%`;
+      document.getElementById("kpiFee").textContent = fmtCurrency(kpi.fee);
+      document.getElementById("kpiDiscount").textContent = `${kpi.discount}%`;
+      document.getElementById("kpiOrderTime").textContent = `${kpi.orderTime.toFixed(1)} mins`;
+
+      document.getElementById("trendOrders").textContent = isAll ? "Across all 6 cities" : `${selectedCity} contribution to total orders`;
+      document.getElementById("trendUsers").textContent = isAll ? "4,000 active users overall" : `Estimated city users from order share`;
+      document.getElementById("trendAvgValue").textContent = isAll ? "Strong mid-ticket purchasing behavior" : `Top cuisine: ${city.topCuisine}`;
+      document.getElementById("trendRating").textContent = isAll ? "Balanced ratings at 3.0 average" : `City rating performance snapshot`;
+      document.getElementById("trendRepeat").textContent = isAll ? "High customer loyalty signal" : `Repeat tendency in ${selectedCity}`;
+      document.getElementById("trendFee").textContent = "Stable delivery economics";
+      document.getElementById("trendDiscount").textContent = "Discount usage remains steady";
+      document.getElementById("trendOrderTime").textContent = "Fast ordering flow maintained";
+    }
+
+    function applyThemeFromStorage() {
+      const saved = localStorage.getItem("foodpulse-theme");
+      if (saved === "dark") document.body.classList.add("dark");
+    }
+
+    function initThemeToggle() {
+      const btn = document.getElementById("themeToggle");
+      const setBtnText = () => {
+        btn.textContent = document.body.classList.contains("dark") ? "☀️ Light Mode" : "🌙 Dark Mode";
+      };
+      setBtnText();
+      btn.addEventListener("click", () => {
+        document.body.classList.toggle("dark");
+        localStorage.setItem("foodpulse-theme", document.body.classList.contains("dark") ? "dark" : "light");
+        setBtnText();
+        buildCharts();
+      });
+    }
+
+    function initVarianceToggle() {
+      const btn = document.getElementById("varianceToggle");
+      const setBtnText = () => {
+        btn.textContent = emphasizeVariation ? "📊 Normal Scale" : "🔍 Highlight Differences";
+      };
+      setBtnText();
+      btn.addEventListener("click", () => {
+        emphasizeVariation = !emphasizeVariation;
+        setBtnText();
+        buildCharts();
+      });
+    }
+
+    function initCityFilter() {
+      const sel = document.getElementById("cityFilter");
+      sel.addEventListener("change", (e) => setKpis(e.target.value));
+    }
+
+    applyThemeFromStorage();
+    setKpis("All");
+    buildCharts();
+    initThemeToggle();
+    initVarianceToggle();
+    initCityFilter();
+  </script>
+</body>
+</html>
